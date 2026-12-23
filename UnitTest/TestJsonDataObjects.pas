@@ -85,6 +85,7 @@ type
     procedure TestParseFromStream;
     procedure TestLoadFromStream;
     procedure TestSaveToStream;
+    procedure TestSaveToStreamUtf16;
     procedure TestSaveToLines;
     procedure TestDoubleDotZeroWrite;
     procedure TestEscapeAllNonASCIIChars;
@@ -1008,6 +1009,35 @@ begin
       CheckEquals('{' + JsonSerializationConfig.LineBreak +
                   JsonSerializationConfig.IndentChar + '"Entry1": "Value1"' + JsonSerializationConfig.LineBreak +
                   '}' + JsonSerializationConfig.LineBreak, Stream.DataString);
+    finally
+      B.Free;
+    end;
+  finally
+    Stream.Free;
+  end;
+end;
+
+procedure TestTJsonBaseObject.TestSaveToStreamUtf16;
+const
+  Json = '{"Entry1":"Value1"}';
+var
+  Stream: TMemoryStream;
+  B: TJsonBaseObject;
+begin
+  Stream := TMemoryStream.Create;
+  try
+    B := TJsonBaseObject.Parse(Json);
+    try
+      B.SaveToStream(Stream, True, TEncoding.Unicode, False);
+    finally
+      B.Free;
+    end;
+    CheckEquals((1 + Length(Json)) * SizeOf(WideChar), Stream.Size, 'BOM and text');
+
+    Stream.Position := 0;
+    B := TJsonBaseObject.ParseFromStream(Stream);
+    try
+      CheckEqualsString(Json, B.ToJSON);
     finally
       B.Free;
     end;
