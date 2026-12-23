@@ -3079,6 +3079,10 @@ begin
       begin
         ParseItemValue(FParser.AddProperty(Data, FPropName));
       end;
+  {$IFDEF STRICT_JSON_PARSER}
+  else
+    Accept(jtkValue);
+  {$ENDIF STRICT_JSON_PARSER}
   end;
 end;
 
