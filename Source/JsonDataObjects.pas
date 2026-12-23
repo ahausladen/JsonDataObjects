@@ -8360,7 +8360,18 @@ begin
   P := FText;
   EndP := FTextEnd;
   while (P < EndP) and (P^ <= #32) do
+  begin
+    case P^ of
+      #10, #13:
+        begin
+          if (P^ = #13) and (P + 1 < EndP) and (P[1] = #10) then
+            Inc(P); // #13#10 is one line break
+          Inc(FLineNum);
+          FLineStart := P + 1;
+        end;
+    end;
     Inc(P);
+  end;
 
   if P < EndP then
   begin
