@@ -7474,7 +7474,7 @@ begin
   begin
     if FEncoding = TEncoding.Unicode then
     begin
-      FStream.Write(FStringBuffer.Data[0], FStringBuffer.Len);
+      FStream.Write(FStringBuffer.Data[0], FStringBuffer.Len * SizeOf(Char));
       FStringBuffer.FLen := 0;
     end
     else if FStream is TMemoryStream then
