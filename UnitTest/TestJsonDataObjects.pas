@@ -49,6 +49,8 @@ type
     procedure ParseUtf8BrokenJSON6;
     procedure ParseUtf8BrokenJSON4;
     procedure ParseUtf8BrokenJSON7;
+    procedure ParseUtf8BrokenJSON8;
+    procedure ParseUtf8BrokenJSON9;
     procedure ParseBrokenJSON1;
     procedure ParseBrokenJSON2;
     procedure ParseBrokenJSON3;
@@ -57,6 +59,8 @@ type
     procedure ParseBrokenJSON6;
     procedure ParseBrokenJSON7;
     procedure ParseBrokenJSON8;
+    procedure ParseBrokenJSON9;
+    procedure ParseBrokenJSON10;
     procedure ObjectToVariantException;
     procedure ArrayToVariantException;
     procedure UnassigendVariantException;
@@ -1190,6 +1194,16 @@ begin
   TJsonBaseObject.ParseUtf8('[ "abc\n\').Free;
 end;
 
+procedure TestTJsonBaseObject.ParseUtf8BrokenJSON8;
+begin
+  TJsonBaseObject.ParseUtf8('{ "foo": 1, "bar": }').Free;
+end;
+
+procedure TestTJsonBaseObject.ParseUtf8BrokenJSON9;
+begin
+  TJsonBaseObject.ParseUtf8('{ "foo": , "bar": 1 }').Free;
+end;
+
 procedure TestTJsonBaseObject.TestParseUtf8BrokenJSON;
 begin
   CheckException(ParseUtf8BrokenJSON1, EJsonParserException);
@@ -1199,6 +1213,8 @@ begin
   CheckException(ParseUtf8BrokenJSON5, EJsonParserException);
   CheckException(ParseUtf8BrokenJSON6, EJsonParserException);
   CheckException(ParseUtf8BrokenJSON7, EJsonParserException);
+  CheckException(ParseUtf8BrokenJSON8, EJsonParserException);
+  CheckException(ParseUtf8BrokenJSON9, EJsonParserException);
 end;
 
 procedure TestTJsonBaseObject.ParseBrokenJSON1;
@@ -1241,6 +1257,16 @@ begin
   (TJsonObject.Parse('{"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"tool": {"name": "execute_shell_command", "arguments": {"command": "dir C:\\"}}}}}') as TJsonObject).Free;
 end;
 
+procedure TestTJsonBaseObject.ParseBrokenJSON9;
+begin
+  TJsonBaseObject.Parse('{ "foo": 1, "bar": }').Free;
+end;
+
+procedure TestTJsonBaseObject.ParseBrokenJSON10;
+begin
+  TJsonBaseObject.Parse('{ "foo": , "bar": 1 }').Free;
+end;
+
 procedure TestTJsonBaseObject.TestParseBrokenJSON;
 begin
   CheckException(ParseBrokenJSON1, EJsonParserException);
@@ -1251,6 +1277,8 @@ begin
   CheckException(ParseBrokenJSON6, EJsonParserException);
   CheckException(ParseBrokenJSON7, EJsonParserException);
   CheckException(ParseBrokenJSON8, EJsonParserException);
+  CheckException(ParseBrokenJSON9, EJsonParserException);
+  CheckException(ParseBrokenJSON10, EJsonParserException);
 end;
 
 function TestTJsonBaseObject.NestedJSON(Depth: Integer; Arrays: Boolean): string;
@@ -3445,6 +3473,8 @@ begin
   CheckTrue(IsValidJSON('{}')); // empty object
   CheckTrue(IsValidJSON('{"name": "value"}'));
   CheckFalse(IsValidJSON('{'));
+  CheckFalse(IsValidJSON('{"name":}'));
+  CheckFalse(IsValidJSON('{"name":, "name2": 1}'));
   CheckTrue(IsValidJSON('[]')); // empty array
   CheckFalse(IsValidJSON('['));
   CheckTrue(IsValidJSON('[23.2]'));
