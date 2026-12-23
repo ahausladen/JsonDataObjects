@@ -62,6 +62,7 @@ type
     procedure UnassigendVariantException;
     procedure NoNullConvertToValueTypesException;
     procedure NullObjectToArrayException;
+    procedure CheckSyntaxErrorPosition(const Json: string; LineNum, Column, Position: NativeInt);
     function NestedJSON(Depth: Integer; Arrays: Boolean): string;
     procedure ParseNestedObjectsTooDeep;
     procedure ParseNestedArraysTooDeep;
@@ -104,6 +105,7 @@ type
     procedure TestProgress;
     procedure TestToJsonSerializationConfig;
     procedure TestSyntaxErrors;
+    procedure TestSyntaxErrorPosition;
     procedure TestDateTimeToJsonString;
     procedure TestSmallFloatValues;
     procedure TestPrimitiveValue;
@@ -1980,6 +1982,48 @@ begin
     else
       CheckTrue(False, 'EJsonParserSyntaxException was not raised');
   end;
+end;
+
+procedure TestTJsonBaseObject.CheckSyntaxErrorPosition(const Json: string; LineNum, Column, Position: NativeInt);
+// The UTF16 and the UTF8 parser must report the same position
+var
+  Utf8: Boolean;
+  Name: string;
+begin
+  for Utf8 := False to True do
+  begin
+    if Utf8 then
+      Name := 'UTF8'
+    else
+      Name := 'UTF16';
+    try
+      if Utf8 then
+        TJsonBaseObject.Parse(TEncoding.UTF8.GetBytes(Json)).Free
+      else
+        TJsonBaseObject.Parse(Json).Free;
+      CheckTrue(False, 'EJsonParserException was not raised');
+    except
+      on E: EJsonParserException do
+      begin
+        CheckEquals(LineNum, E.LineNum, Name + ' LineNum');
+        CheckEquals(Column, E.Column, Name + ' Column');
+        CheckEquals(Position, E.Position, Name + ' Position');
+      end;
+    end;
+  end;
+end;
+
+procedure TestTJsonBaseObject.TestSyntaxErrorPosition;
+begin
+  CheckSyntaxErrorPosition('{ "abc": . }', 1, 11, 10);
+  CheckSyntaxErrorPosition('{ "abc": '#13#10'"value", . }', 2, 11, 21);
+  CheckSyntaxErrorPosition('{ "abc": '#10'"value", . }', 2, 11, 20);
+  CheckSyntaxErrorPosition('{ "abc": '#13'"value", . }', 2, 11, 20);
+  CheckSyntaxErrorPosition('{'#13#10#13#10#9'"abc" . }', 3, 9, 13);
+
+  // line break in a string and string without end
+  CheckSyntaxErrorPosition('{ "abc": '#13#10'"val'#10'ue" }', 2, 5, 15);
+  CheckSyntaxErrorPosition('{ "abc": '#13#10'"value', 2, 1, 11);
 end;
 
 procedure TestTJsonBaseObject.TestDateTimeToJsonString;
