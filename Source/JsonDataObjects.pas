@@ -2158,15 +2158,22 @@ begin
 end;
 
 function NormalizeDateTimeMilliseconds(const Value: TDateTime): TDateTime;
+{$IF defined(MSWINDOWS) or defined(FPC)}
 var
   ST: TSystemTime;
+{$IFEND}
 begin
   // Reconstructs a TDateTime from calendar fields with millisecond precision,
   // removing sub-millisecond rounding errors introduced by floating-point
   // date/time arithmetic, such as time-zone adjustments. This gives equivalent
   // timestamps a consistent representation for exact comparisons.
+  {$IF defined(MSWINDOWS) or defined(FPC)}
   DateTimeToSystemTime(Value, ST);
   Result := SystemTimeToDateTime(ST);
+  {$ELSE}
+  // Delphi declares TSystemTime and its conversion functions only for Windows
+  Result := TimeStampToDateTime(DateTimeToTimeStamp(Value));
+  {$IFEND}
 end;
 
 function UtcDateTimeToLocalDateTime(UtcDateTime: TDateTime): TDateTime;
