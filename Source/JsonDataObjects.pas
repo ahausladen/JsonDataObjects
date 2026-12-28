@@ -2157,6 +2157,41 @@ begin
     raise EJsonParserException.CreateResFmt(@RsInvalidHexNumber, [P^], Reader.FLineNum, Reader.GetLineColumn, Reader.GetPosition);
 end;
 
+// Before 1899-12-30 a TDateTime is negative and its time of day counts away from zero: -1.25 is
+// 06:00 on 1899-12-29. Calculate with a time span in milliseconds, which has no such break.
+function DateTimeToMSecs(const Value: TDateTime): Int64;
+begin
+  Result := Trunc(Value) * Int64(MSecsPerDay) + Round(Abs(Frac(Value)) * MSecsPerDay);
+end;
+
+function MSecsToDateTime(const MSecs: Int64): TDateTime;
+var
+  Days, TimeOfDay: Int64;
+begin
+  Days := MSecs div MSecsPerDay;
+  TimeOfDay := MSecs mod MSecsPerDay;
+  if TimeOfDay < 0 then
+  begin
+    Dec(Days);
+    Inc(TimeOfDay, MSecsPerDay);
+  end;
+
+  if Days < 0 then
+    Result := Days - TimeOfDay / MSecsPerDay
+  else
+    Result := Days + TimeOfDay / MSecsPerDay;
+end;
+
+function AddTimeSpan(const Value, TimeSpan: TDateTime): TDateTime;
+begin
+  Result := MSecsToDateTime(DateTimeToMSecs(Value) + Round(TimeSpan * MSecsPerDay));
+end;
+
+function GetTimeSpan(const FromValue, ToValue: TDateTime): TDateTime;
+begin
+  Result := (DateTimeToMSecs(ToValue) - DateTimeToMSecs(FromValue)) / MSecsPerDay;
+end;
+
 function NormalizeDateTimeMilliseconds(const Value: TDateTime): TDateTime;
 {$IF defined(MSWINDOWS) or defined(FPC)}
 var
@@ -2240,7 +2275,7 @@ begin
   Offset := 0;
   if TzSpecificLocalTimeToSystemTime(nil, LocalTime, UtcTime) then
   begin
-    Offset := Value - SystemTimeToDateTime(UtcTime);
+    Offset := GetTimeSpan(SystemTimeToDateTime(UtcTime), Value);
     DecodeTime(Offset, Hour, Min, Sec, MSec);
   end;
   if Offset < 0 then
@@ -2263,9 +2298,9 @@ begin
     Result := Format('%.4d-%.2d-%.2dT%.2d:%.2d:%.2d.%.3d', [Year, Month, Day, Hour, Minute, Second, Milliseconds]);
 
   {$IFDEF FPC}
-  Offset := Value - LocalTimeToUniversal(Value);
+  Offset := GetTimeSpan(LocalTimeToUniversal(Value), Value);
   {$ELSE}
-  Offset := Value - TTimeZone.Local.ToUniversalTime(Value);
+  Offset := GetTimeSpan(TTimeZone.Local.ToUniversalTime(Value), Value);
   {$ENDIF FPC}
   DecodeTime(Offset, Hour, Minute, Second, MilliSeconds);
   if Offset < 0 then
@@ -4385,7 +4420,7 @@ begin
         if P^ = '.' then
           P := ParseSecFractionPart(P + 1, MSec); // limit to milliseconds
       end;
-      Result := Result + EncodeTime(Hour, Min, Sec, MSec);
+      Result := AddTimeSpan(Result, EncodeTime(Hour, Min, Sec, MSec));
       if (P^ <> 'Z') and (P^ <> #0) then
       begin
         if (P^ = '+') or (P^ = '-') then
@@ -4400,8 +4435,7 @@ begin
             Inc(P);
           ParseDateTimePart(P, OffsetMin, 2);
 
-          // Floating-point addition may introduce sub-millisecond rounding errors
-          Result := Result + (EncodeTime(OffsetHour, OffsetMin, 0, 0) * Double(Sign));
+          Result := AddTimeSpan(Result, EncodeTime(OffsetHour, OffsetMin, 0, 0) * Double(Sign));
         end
         else
         begin

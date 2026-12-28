@@ -97,6 +97,7 @@ type
     procedure TestToJSON;
     procedure TestToString;
     procedure TestDateTimeToJSON;
+    procedure TestDateTimeBefore1900;
     procedure TestEmptyString;
     {$IFDEF SUPPORTS_UTF8STRING}
     procedure TestToUTF8JSON;
@@ -1535,6 +1536,43 @@ begin
     CheckEquals(ExpectDt, Dt, 'expected datetime: ' + FormatDateTime('yyyy-mm-dd hh:mm:ss.zzz', ExpectDt) + ', returned: ' + FormatDateTime('yyyy-mm-dd hh:mm:ss.zzz', Dt));
 
   CheckNotEquals(0, TJsonBaseObject.JSONToDateTime('2015-02-14T22:58'));
+end;
+
+procedure TestTJsonBaseObject.TestDateTimeBefore1900;
+
+  procedure CheckUtc(const Json, Expected: string);
+  var
+    Dt: TDateTime;
+  begin
+    Dt := TJsonBaseObject.JSONToDateTime(Json, False);
+    CheckEquals(Expected, FormatDateTime('yyyy-mm-dd hh:nn:ss.zzz', Dt), Json);
+  end;
+
+  procedure CheckRoundTrip(const Dt: TDateTime; UseUtcTime: Boolean);
+  var
+    S: string;
+  begin
+    S := TJsonBaseObject.DateTimeToJSON(Dt, UseUtcTime);
+    CheckEquals(Dt, TJsonBaseObject.JSONToDateTime(S), S);
+  end;
+
+begin
+  CheckUtc('1850-03-04T05:06:07.008Z', '1850-03-04 05:06:07.008');
+  CheckUtc('1850-03-04T00:00:00Z', '1850-03-04 00:00:00.000');
+  CheckUtc('1899-12-29T18:00:00Z', '1899-12-29 18:00:00.000');
+  CheckUtc('1899-12-30T06:00:00Z', '1899-12-30 06:00:00.000');
+
+  // The offset moves the time to another day
+  CheckUtc('1850-03-04T01:00:00+02:00', '1850-03-03 23:00:00.000');
+  CheckUtc('1850-03-04T02:00:00+02:00', '1850-03-04 00:00:00.000');
+  CheckUtc('1850-03-04T23:00:00-02:00', '1850-03-05 01:00:00.000');
+  CheckUtc('1899-12-30T01:00:00+02:00', '1899-12-29 23:00:00.000');
+  CheckUtc('1899-12-29T23:00:00-02:00', '1899-12-30 01:00:00.000');
+
+  CheckRoundTrip(EncodeDate(1899, 1, 2) - EncodeTime(5, 6, 7, 8), True);
+  CheckRoundTrip(EncodeDate(1899, 1, 2) - EncodeTime(5, 6, 7, 8), False);
+  CheckRoundTrip(EncodeDate(1899, 5, 1), True);
+  CheckRoundTrip(EncodeDate(1899, 5, 1), False);
 end;
 
 procedure TestTJsonBaseObject.TestEmptyString;
